@@ -1,3 +1,7 @@
+### next
+- `Printer::with_width` sets an explicit width, instead of the terminal's one - Fix #5
+- the max width applies in full width mode too, and to `print_template` and `write_template`
+
 <a name="1.7.0"></a>
 ### v1.7.0 - 2026-09-30
 - `Printer::write_help` and `Printer::write_template`, returning an `io::Result` instead of panicking when the output is closed
