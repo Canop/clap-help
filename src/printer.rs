@@ -106,6 +106,8 @@ pub struct Printer<'t> {
     template_keys: Vec<&'static str>,
     templates: HashMap<&'static str, &'t str>,
     pub full_width: bool,
+    /// The width used instead of the terminal's one
+    pub width: Option<usize>,
     pub max_width: Option<usize>,
 }
 
@@ -125,6 +127,7 @@ impl<'t> Printer<'t> {
             templates,
             template_keys: TEMPLATES.to_vec(),
             full_width: false,
+            width: None,
             max_width: None,
         }
     }
@@ -140,6 +143,15 @@ impl<'t> Printer<'t> {
     /// Use the provided skin
     pub fn with_skin(mut self, skin: MadSkin) -> Self {
         self.skin = skin;
+        self
+    }
+    /// Set the width to use instead of the terminal's one.
+    ///
+    /// This is useful when there's no terminal to measure, for example
+    /// when the help is written to a file.
+    /// The max width, if any, still applies.
+    pub fn with_width(mut self, w: usize) -> Self {
+        self.width = Some(w);
         self
     }
     /// Set a maximal width, so that the whole terminal width isn't used.
@@ -284,15 +296,47 @@ impl<'t> Printer<'t> {
     ///
     /// It's normally more convenient to change `template_keys` or some
     /// templates, unless you want none of the standard templates
+    ///
+    /// The terminal is measured on each call, unless a width was set
+    /// with `with_width`
+    ///
+    /// # Panics
+    /// Panics if writing to stdout fails (use `write_template` to handle it)
     pub fn print_template(&self, template: &str) {
-        self.skin.print_owning_expander_md(&self.expander, template);
+        self.write_template(&mut io::stdout(), template)
+            .expect("failed printing to stdout");
     }
     /// Write the provided template with the printer's expander
     ///
     /// It's normally more convenient to change `template_keys` or some
     /// templates, unless you want none of the standard templates
+    ///
+    /// The terminal is measured on each call, unless a width was set
+    /// with `with_width`
     pub fn write_template<W: Write>(&self, w: &mut W, template: &str) -> io::Result<()> {
-        self.skin.write_owning_expander_md(w, &self.expander, template)
+        self.write_template_in_width(w, template, self.available_width())
+    }
+    fn write_template_in_width<W: Write>(
+        &self,
+        w: &mut W,
+        template: &str,
+        width: usize,
+    ) -> io::Result<()> {
+        let template = TextTemplate::from(template);
+        let text = self.expander.expand(&template);
+        let text = FmtText::from_text(&self.skin, text, Some(width));
+        write!(w, "{text}")
+    }
+    /// Returns the width the help is wrapped for: the explicit width if
+    /// set, the terminal's one if not, limited by the max width
+    fn available_width(&self) -> usize {
+        let width = self
+            .width
+            .unwrap_or_else(|| usize::from(termimad::terminal_size().0));
+        match self.max_width {
+            Some(max_width) => width.min(max_width),
+            None => width,
+        }
     }
     /// Print all the templates, in order
     ///
@@ -311,19 +355,16 @@ impl<'t> Printer<'t> {
         }
     }
     fn write_help_full_width<W: Write>(&self, w: &mut W) -> io::Result<()> {
+        let width = self.available_width();
         for key in &self.template_keys {
             if let Some(template) = self.templates.get(key) {
-                self.write_template(w, template)?;
+                self.write_template_in_width(w, template, width)?;
             }
         }
         Ok(())
     }
     fn write_help_content_width<W: Write>(&self, w: &mut W) -> io::Result<()> {
-        let (width, _) = termimad::terminal_size();
-        let mut width = width as usize;
-        if let Some(max_width) = self.max_width {
-            width = width.min(max_width);
-        }
+        let width = self.available_width();
         let mut texts: Vec<FmtText> = self
             .template_keys
             .iter()
