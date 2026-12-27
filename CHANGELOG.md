@@ -1,6 +1,8 @@
-### next
+<a name="1.8.0"></a>
+### v1.8.0 - 2026-12-27
 - `Printer::with_width` sets an explicit width, instead of the terminal's one - Fix #5
 - the max width applies in full width mode too, and to `print_template` and `write_template`
+- minimal Rust version is 1.85
 
 <a name="1.7.0"></a>
 ### v1.7.0 - 2026-09-30
