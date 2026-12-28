@@ -244,7 +244,7 @@ impl<'t> Printer<'t> {
                     .drain(..)
                     .map(|v| format!("`{}`", v.get_name()))
                     .collect();
-                expander.sub("option-lines").set_md(
+                sub.set_md(
                     "possible_values",
                     format!(" Possible values: [{}]", possible_values.join(", ")),
                 );
@@ -252,7 +252,7 @@ impl<'t> Printer<'t> {
             if let Some(default) = arg.get_default_values().first() {
                 match arg.get_action() {
                     ArgAction::Set | ArgAction::Append => {
-                        expander.sub("option-lines").set_md(
+                        sub.set_md(
                             "default",
                             format!(" Default: `{}`", default.to_string_lossy()),
                         );
